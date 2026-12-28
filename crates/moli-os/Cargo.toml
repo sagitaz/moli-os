@@ -31,6 +31,7 @@ moli-enedis = { workspace = true, optional = true }
 moli-grdf = { workspace = true, optional = true }
 moli-solcast = { workspace = true, optional = true }
 moli-navimow = { workspace = true, optional = true }
+moli-nuki = { workspace = true, optional = true }
 moli-linky-tic = { workspace = true, optional = true }
 moli-energy.workspace = true
 moli-tuya.workspace = true
@@ -135,6 +136,7 @@ toutes-les-briques = [
     "melcloud",
     "moonraker",
     "navimow",
+    "nuki",
     "philips",
     "presence",
     "proxmox",
@@ -188,6 +190,7 @@ matter = ["dep:moli-matter"]
 melcloud = ["dep:moli-melcloud"]
 moonraker = ["dep:moli-moonraker"]
 navimow = ["dep:moli-navimow"]
+nuki = ["dep:moli-nuki"]
 philips = ["dep:moli-philips"]
 presence = ["dep:moli-presence"]
 proxmox = ["dep:moli-proxmox"]

@@ -40,8 +40,8 @@ l'étude, voir [`docs/PERFORMANCE.md`](docs/PERFORMANCE.md).
     Shelly, Tuya (en local, passerelles, aspirateurs robots), aspirateurs robots Valetudo ;
   - *chauffage et climat* : thermostats de pièce, vannes de radiateur, relais de chaudière,
     Viessmann ViCare, Daikin, Airzone, MELCloud, Voltalis, page de la pompe à chaleur ;
-  - *volets et sécurité* : Somfy TaHoma (Overkiz), alarme (modes, capteurs, délais, centrales
-    Tuya), Reolink, Frigate (direct, passé, extraits, zones) ;
+  - *volets et sécurité* : Somfy TaHoma (Overkiz), serrures Nuki, alarme (modes, capteurs, délais,
+    centrales Tuya), Reolink, Frigate (direct, passé, extraits, zones) ;
   - *énergie* : Linky (TIC en local ou Enedis), Gazpar (GRDF), Tempo et historique des prix du
     kWh, Shelly EM, Meross EM06, onduleurs solaires (Solarman, Deye, TSUN, ZCS, Solis,
     IzyPower), batteries (Jackery), prévisions Solcast, ENGIE Belgique ;

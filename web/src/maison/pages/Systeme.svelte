@@ -112,7 +112,7 @@
     'linky-tic': 'Linky', freebox: 'Freebox', melcloud: 'MELCloud', matter: 'Matter', lifx: 'LIFX', govee: 'Govee', wled: 'WLED', wiz: 'WiZ', valetudo: 'Valetudo', voltalis: 'Voltalis',
     airzone: 'Airzone', synology: 'Synology', solcast: 'Solcast', proxmox: 'Proxmox', vicare: 'Viessmann', solarman: 'Solarman', jackery: 'Jackery',
     androidtv: 'Android TV', appletv: 'Apple TV', esphome: 'ESPHome', alexa: 'Alexa', moonraker: 'Klipper', airplay: 'AirPlay', pushover: 'Pushover',
-    kasa: 'Kasa', shelly: 'Shelly', izypower: 'IzyPower', engie: 'Engie',
+    kasa: 'Kasa', shelly: 'Shelly', izypower: 'IzyPower', engie: 'Engie', nuki: 'Nuki',
   };
   const kindWord = (kind, part) => {
     const key = `systeme.pilotes.${kind}.${part}`;

@@ -1622,6 +1622,7 @@ const KINDS: &[&str] = &[
     "calendar",
     "engie",
     "navimow",
+    "nuki",
     "tapo",
     "lifx",
     "govee",
@@ -1974,6 +1975,8 @@ fn build_driver(
         "proxmox" => configured_driver(config, moli_proxmox::Proxmox::new)?,
         #[cfg(feature = "navimow")]
         "navimow" => configured_driver(config, moli_navimow::Navimow::new)?,
+        #[cfg(feature = "nuki")]
+        "nuki" => configured_driver(config, moli_nuki::Nuki::new)?,
         #[cfg(feature = "vicare")]
         "vicare" => Arc::new(moli_vicare::Vicare::new(
             config.options.clone().try_into().with_context(context)?,

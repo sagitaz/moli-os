@@ -39,8 +39,8 @@ see [`docs/PERFORMANCE.md`](docs/PERFORMANCE.md).
     Shelly, Tuya (local, gateways, robot vacuums), Valetudo robot vacuums;
   - *heating and climate*: room thermostats, radiator valves, boiler relay, Viessmann ViCare,
     Daikin, Airzone, MELCloud, Voltalis, heat pump page;
-  - *shutters and security*: Somfy TaHoma (Overkiz), alarm (modes, sensors, delays, Tuya
-    panels), Reolink, Frigate (live view, past events, clips, zones);
+  - *shutters and security*: Somfy TaHoma (Overkiz), Nuki smart locks, alarm (modes, sensors, delays,
+    Tuya panels), Reolink, Frigate (live view, past events, clips, zones);
   - *energy*: Linky (local TIC or Enedis), GRDF Gazpar, Tempo and per-kWh price history,
     Shelly EM, Meross EM06, solar inverters (Solarman, Deye, TSUN, ZCS, Solis, IzyPower),
     home batteries (Jackery), Solcast forecasts, ENGIE Belgium;

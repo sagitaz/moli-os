@@ -76,7 +76,7 @@ Le hub l'appelle quand une surface demande une image : rien n'est récupéré po
 ```toml
 [[driver]]
 id = "enceinte"         # non vide, sans ':' ni '/', unique ; réservés : core, assistant, automations
-kind = "sonos"          # z2m, zwave, rfxcom2mqtt, valetudo, hue, dirigera, tuya, reolink, sonos, philips, frigate, bambu, tapo, lifx, govee, wled, wiz, shelly, igd, synology, proxmox, helpers, calendar, profile
+kind = "sonos"          # z2m, zwave, rfxcom2mqtt, valetudo, hue, dirigera, tuya, reolink, sonos, philips, frigate, bambu, tapo, lifx, govee, wled, wiz, shelly, igd, nuki, synology, proxmox, helpers, calendar, profile
 # enabled = false       # désactive l'instance sans la supprimer
 
 [driver.options]        # s'applique au [[driver]] qui précède ; clés inconnues refusées
@@ -2439,6 +2439,18 @@ Au démarrage, `[sun]` est vérifié : au moins une façade, des `id` simples et
   Navimow (le mot de passe reste chez Navimow), session et jeton de renouvellement dans le coffre.
 - **Configuration** et détails : `integrations/navimow/README.md`.
 
+## `nuki` : serrures Nuki, par Nuki Web (`crates/moli-nuki`)
+
+- **Couvre** : les Smart Lock et Smart Door d'un compte Nuki Web, en lecture et en commande. L'Opener n'est pas couvert (il est laissé de côté, ce n'est pas une serrure).
+- **Protocole** : API officielle `https://api.nuki.io`, donc par Internet. `GET /smartlock` donne toutes les serrures, `POST /smartlock/{id}/action` porte un ordre (`1` déverrouiller, `2` verrouiller, `3` gâche, `4` Lock'n'Go, `5` Lock'n'Go avec gâche).
+- **Config** : `kind = "nuki"`, `poll_seconds` en option (30 par défaut, de 10 à 3600 : l'API accepte 1000 requêtes par heure), `latch` (faux par défaut) pour proposer les ordres qui tirent la gâche. Secret `token` : un jeton d'API de Nuki Web.
+- **Points** : `locked` ✎ (sens `lock`), `lock_state`, `control` ✎ (sens `control` : `unlock_then_lock`, et avec `latch` `open_door`, `open_door_then_lock`), `battery_low` ; selon la serrure `contact` (vrai = porte fermée), `battery`, `charging`. Seul l'état `locked` vaut « verrouillée » : un pêne en mouvement ne l'est pas, un moteur bloqué ou une serrure non calibrée donne `null`.
+- **Garde** : déverrouiller et les ordres de `control` attendent une personne, même face à une clé d'administration ; verrouiller passe. La garde reconnaît une ouverture au mot (« open », « unlock ») : « unlatch » et « lock_n_go » lui échapperaient, d'où les noms choisis.
+- **Commandes** : Nuki répond avant que la serrure ne bouge. L'ordre n'est donc pas montré comme fait : la serrure est relue toutes les 2 s pendant 30 s. Un ordre part une fois, jamais après l'échéance du hub ; sans réponse claire (silence, 5xx), l'issue est dite inconnue. Un verrouillage qui n'aboutit pas dans ce délai devient un avertissement, jusqu'à ce que la serrure se dise verrouillée ou reçoive un autre ordre.
+- **Identité** : `smartlockId`.
+- **Pièges** : un relevé en cours est abandonné quand un ordre part (il dirait l'état d'avant, et un service lent ferait attendre devant la porte). Un jeton refusé met le pilote en attente, avec un nouvel essai toutes les 10 min : un refus peut venir du service. Un jeton sans le droit `smartlock.action` lit mais n'ordonne pas : seul l'ordre est refusé.
+- **Tests** : `src/model.rs` sur `integrations/nuki/fixtures/smartlock.json` (construite d'après la description publiée, pas capturée) ; et le pilote entier à travers le hub et sa garde face à un faux service sur `127.0.0.1` : ordres, gâche, refus, réponse perdue, serrure qui n'obéit pas, service lent, jeton refusé.
+
 ## `victron` : Victron Energy, par le MQTT local d'un GX (`crates/moli-victron`)
 
 - **Couvre** : un appareil par service du GX (Cerbo GX, Venus OS) : batterie, régulateur
@@ -2681,6 +2693,7 @@ ni pièce native). Il ne déplace jamais rien. Sans argument : plan à blanc ; `
 | `melcloud` | `moli-melcloud` | HTTPS vers le MELCloud classique, clé de contexte | oui : marche, mode, consigne, ventilateur, ailettes | deux unités air-air (lecture) ; commandes sur l'une |
 | `overkiz` | `moli-overkiz` | HTTPS local 8443, certificat épinglé | selon capacités ; portails/fenêtres explicitement revus et gardés | modèle rejoué hors réseau ; transport et commandes sur simulateur TLS |
 | `voltalis` | `moli-voltalis` | HTTPS vers le service, compte puis jeton de session | oui : marche, mode, consigne, programme | quatre radiateurs `VX_WIRE` (lecture) ; commandes sur l'un |
+| `nuki` | `moli-nuki` | HTTPS vers l'API Nuki Web, jeton du compte | oui : verrouiller, déverrouiller, Lock'n'Go, gâche en option (personne exigée pour ouvrir) | pas encore |
 | `dirigera` | `moli-dirigera` | HTTPS 8443 + WebSocket, local, épinglé (API non officielle) | oui : lampes, prises, stores | hub Dirigera (firmware 2.975) : lampes TRADFRI et ORMANAS (commandes comprises), détecteur MYGGSPRAY (lecture), redémarrage du hub ; prises, boutons, stores, autres capteurs : pas encore |
 | `enedis` | `moli-enedis` | HTTPS vers la Conso API, jeton du client | non | un compteur Linky (lecture, pas de 15 minutes) |
 | `grdf` | `moli-grdf` | HTTPS vers l'espace client GRDF, e-mail et mot de passe du client | non | un compteur Gazpar (compte réel, novembre 2026) |

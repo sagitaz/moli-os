@@ -1,0 +1,63 @@
+[
+  {
+    "smartlockId": 17179869185,
+    "accountId": 1,
+    "type": 4,
+    "name": "Entrée",
+    "favorite": true,
+    "state": {
+      "mode": 2,
+      "state": 1,
+      "trigger": 0,
+      "lastAction": 2,
+      "batteryCritical": false,
+      "batteryCharging": false,
+      "batteryCharge": 82,
+      "keypadBatteryCritical": false,
+      "doorsensorBatteryCritical": false,
+      "doorState": 2,
+      "ringToOpenTimer": 0,
+      "nightMode": false
+    },
+    "serverState": 0,
+    "adminPinState": 0
+  },
+  {
+    "smartlockId": 2,
+    "accountId": 1,
+    "type": 0,
+    "name": "Atelier",
+    "favorite": false,
+    "state": {
+      "mode": 2,
+      "state": 3,
+      "trigger": 1,
+      "lastAction": 1,
+      "batteryCritical": true,
+      "doorState": 0,
+      "ringToOpenTimer": 0,
+      "nightMode": false
+    },
+    "serverState": 4,
+    "adminPinState": 0
+  },
+  {
+    "smartlockId": 8589934595,
+    "accountId": 1,
+    "type": 2,
+    "name": "Interphone",
+    "favorite": false,
+    "state": {
+      "mode": 2,
+      "state": 1,
+      "trigger": 0,
+      "lastAction": 0,
+      "batteryCritical": false,
+      "doorState": 0,
+      "ringToOpenTimer": 0,
+      "nightMode": false
+    },
+    "serverState": 0,
+    "adminPinState": 0
+  }
+]

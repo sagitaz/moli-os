@@ -1,0 +1,29 @@
+[integration]
+id = "nuki"
+name = "Nuki (serrures connectées, par Nuki Web)"
+# The locks of a Nuki Web account: locked or not, the door, the battery; lock,
+# unlock, lock 'n' go and, where the house allows it, the latch.
+brands = ["Nuki"]
+models = ["Smart Lock 1 à 5 (Go, Pro, Ultra)", "Smart Door"]
+transport = "https"
+driver = "nuki"
+crate = "moli-nuki"
+
+[discovery]
+# A cloud account: nothing to find on the home network.
+mdns = []
+ssdp = []
+ports = [443]
+
+[needs]
+secrets = ["token"]
+vars = []
+options = ["poll_seconds", "latch"]
+
+[origin]
+reused = "aucun code repris : API publique documentée (docs.nuki.io et sa description api.nuki.io/static/swagger), recoupée avec hass_nuki_ng (MIT) lu comme référence du protocole"
+author = "agent"
+
+# Written after the published description, not captured: see README.md.
+[[fixture]]
+file = "fixtures/smartlock.json"
