@@ -61,6 +61,10 @@ POST   /api/integrations/airzone/{instance}/withdraw             humain non
 POST   /api/integrations/airzone/{instance}/mode                 humain non
 POST   /api/integrations/devices/probe                           humain non
 POST   /api/integrations/devices                                 humain non
+GET    /api/integrations/nuki                                    foyer  non   # whether there is a lock to add or to change, no secret
+POST   /api/integrations/nuki/probe                              humain non   # owner: the locks a token sees, nothing kept
+POST   /api/integrations/nuki                                    humain non   # owner: the token to the vault, the driver started
+DELETE /api/integrations/nuki                                    humain non   # owner: the driver stopped, the token erased
 POST   /api/integrations/matter/pairings                         humain non   # the code a person typed, to the running driver in memory
 POST   /api/integrations/matter/pairings/{id}                    humain non   # one round of the Bluetooth link the screen relays
 DELETE /api/integrations/matter/pairings/{id}                    humain non

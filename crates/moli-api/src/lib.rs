@@ -49,6 +49,7 @@ mod home_edit;
 pub mod home_layout;
 mod matter_admin;
 mod matter_pairing;
+pub mod nuki_setup;
 mod outside;
 mod phones;
 mod plan;
@@ -132,6 +133,8 @@ pub struct Options {
     pub airzone_setup: Option<Arc<dyn airzone_setup::AirzoneSetup>>,
     /// A device added by its address from the dashboard, owned by the executable.
     pub device_setup: Option<Arc<dyn device_setup::DeviceSetup>>,
+    /// The Nuki locks added from the dashboard, owned by the executable.
+    pub nuki_setup: Option<Arc<dyn nuki_setup::NukiSetup>>,
     /// Host names (or IPs) this instance is reached by, besides localhost.
     pub allowed_hosts: Vec<String>,
     /// PIN that opens a human session in the dashboard. `None`: nobody is
@@ -526,6 +529,19 @@ fn integration_routes(humans: &Arc<session::Sessions>, options: &Options) -> Rou
             upload(post(device_setup::install), 2048, humans),
         )
         .route(
+            "/api/integrations/nuki/probe",
+            upload(post(nuki_setup::probe), 1024, humans),
+        )
+        .route(
+            "/api/integrations/nuki",
+            upload(
+                post(nuki_setup::install).delete(nuki_setup::remove),
+                1024,
+                humans,
+            )
+            .get(nuki_setup::status),
+        )
+        .route(
             "/api/integrations/matter/pairings",
             upload(post(matter_pairing::start), 4096, humans),
         )
@@ -567,6 +583,7 @@ fn integration_routes(humans: &Arc<session::Sessions>, options: &Options) -> Rou
         .merge(overkiz::routes())
         .layer(Extension(Arc::new(matter_pairing::Pairings::default())))
         .layer(Extension(device_setup::Setup(options.device_setup.clone())))
+        .layer(Extension(nuki_setup::Setup(options.nuki_setup.clone())))
         .layer(Extension(airzone_setup::Setup(
             options.airzone_setup.clone(),
         )))

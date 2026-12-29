@@ -47,14 +47,19 @@ fn plain_name_ok(name: &str) -> bool {
 fn calendar_name_ok(name: &str) -> bool {
     name.strip_suffix(".ics").is_some_and(plain_name_ok)
 }
+/// The Nuki locks added from the dashboard (`managed_nuki`). Named here: a Moli
+/// built without that brick still saves and restores what the house set.
+pub const NUKI_FILE: &str = "nuki-added.json";
+
 /// The house's configuration, what an agent or a person sets (as opposed to
 /// what the house records): a restore point copies these before an agent's
 /// first write (`moli_runtime::changes`), and `moli-os restore` puts such a
 /// point back like a backup.
-pub const CONFIG_FILES: [&str; 11] = [
+pub const CONFIG_FILES: [&str; 12] = [
     "moli.toml",
     crate::managed_airzone::FILE,
     crate::managed_devices::FILE,
+    NUKI_FILE,
     "plan.json",
     "phones.json",
     "vehicles.json",
@@ -66,10 +71,11 @@ pub const CONFIG_FILES: [&str; 11] = [
 ];
 
 /// Everything else worth keeping (missing ones are skipped).
-const FILES: [&str; 24] = [
+const FILES: [&str; 25] = [
     "moli.toml",
     crate::managed_airzone::FILE,
     crate::managed_devices::FILE,
+    NUKI_FILE,
     "plan.json",
     "phones.json",
     "vehicles.json",
@@ -201,6 +207,7 @@ pub fn restore(data_dir: &Path, dir: &Path, force: bool) -> anyhow::Result<()> {
         "private-state.enc",
         crate::managed_airzone::FILE,
         crate::managed_devices::FILE,
+        NUKI_FILE,
     ]
     .into_iter()
     .filter(|name| !config_only && !listed.contains_key(*name) && data_dir.join(name).exists())

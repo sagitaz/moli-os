@@ -6,6 +6,8 @@ mod catalogue;
 mod config;
 mod managed_airzone;
 mod managed_devices;
+#[cfg(feature = "nuki")]
+mod managed_nuki;
 mod timezone;
 
 use std::path::PathBuf;
@@ -541,6 +543,38 @@ fn with_plugs(energy: &moli_energy::Config, config: &Config, hub: &Hub) -> moli_
     energy
 }
 
+/// What a person added from the dashboard, beside the written configuration.
+struct Added {
+    devices: managed_devices::Manager,
+    #[cfg(feature = "nuki")]
+    nuki: managed_nuki::Manager,
+}
+
+impl Added {
+    fn start(hub: &Hub, config: &Config, cancel: &CancellationToken) -> Self {
+        Self {
+            devices: managed_devices::Manager::start(hub.clone(), config, cancel.clone()),
+            #[cfg(feature = "nuki")]
+            nuki: managed_nuki::Manager::start(hub.clone(), config, cancel.clone()),
+        }
+    }
+
+    /// `None` in a build without that brick: the dashboard then shows no card.
+    #[allow(clippy::unnecessary_wraps, clippy::unused_self)] // one or the other, by build
+    fn nuki_setup(&self) -> Option<Arc<dyn moli_api::nuki_setup::NukiSetup>> {
+        #[cfg(feature = "nuki")]
+        return Some(Arc::new(self.nuki.clone()));
+        #[cfg(not(feature = "nuki"))]
+        None
+    }
+
+    async fn shutdown(&self) {
+        self.devices.shutdown().await;
+        #[cfg(feature = "nuki")]
+        self.nuki.shutdown().await;
+    }
+}
+
 async fn serve(config: Config, boot: Instant) -> anyhow::Result<()> {
     // Before anything opens the data directory.
     demo_fresh(&config)?;
@@ -557,7 +591,7 @@ async fn serve(config: Config, boot: Instant) -> anyhow::Result<()> {
     let pantry = pantry(&config, &hub);
 
     let (mut tasks, gates) = spawn_drivers(&config, &hub, &cancel, &airzone_setup)?;
-    let device_setup = managed_devices::Manager::start(hub.clone(), &config, cancel.clone());
+    let added = Added::start(&hub, &config, &cancel);
     // Where the house is, for `dehors:soleil`: the automations hold it (and
     // follow a position chosen from the conversation); they start below.
     let placed: Arc<std::sync::OnceLock<moli_automation::Automations>> = Arc::default();
@@ -595,7 +629,8 @@ async fn serve(config: Config, boot: Instant) -> anyhow::Result<()> {
     let _ = placed.set(automations.clone());
     let surfaces = moli_api::Options {
         airzone_setup: Some(Arc::new(airzone_setup.clone())),
-        device_setup: Some(Arc::new(device_setup.clone())),
+        device_setup: Some(Arc::new(added.devices.clone())),
+        nuki_setup: added.nuki_setup(),
         allowed_hosts: config.server.allowed_hosts.clone(),
         ui_pin,
         history,
@@ -633,7 +668,7 @@ async fn serve(config: Config, boot: Instant) -> anyhow::Result<()> {
     })
     .await?;
     airzone_setup.shutdown().await;
-    device_setup.shutdown().await;
+    added.shutdown().await;
     for task in tasks {
         let _ = task.await;
     }

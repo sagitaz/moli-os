@@ -3900,6 +3900,198 @@ async fn only_a_person_adds_a_device_never_an_agent_nor_the_tablet_without_its_c
     assert_eq!(setup.0.load(std::sync::atomic::Ordering::Relaxed), 2);
 }
 
+/// Counts what reached the backend, and says what it was given.
+#[derive(Debug, Default)]
+struct CountedNukiSetup {
+    reached: std::sync::atomic::AtomicUsize,
+    actors: std::sync::Mutex<Vec<String>>,
+}
+
+impl CountedNukiSetup {
+    fn status(source: &'static str, latch: bool) -> moli_api::nuki_setup::NukiStatus {
+        moli_api::nuki_setup::NukiStatus {
+            source,
+            latch,
+            running: source != "none",
+        }
+    }
+
+    fn reach(&self, actor: Option<String>) {
+        self.reached
+            .fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+        self.actors.lock().unwrap().extend(actor);
+    }
+
+    fn reached(&self) -> usize {
+        self.reached.load(std::sync::atomic::Ordering::Relaxed)
+    }
+}
+
+impl moli_api::nuki_setup::NukiSetup for CountedNukiSetup {
+    fn status(&self) -> BoxFuture<'_, moli_api::nuki_setup::NukiStatus> {
+        Box::pin(async { Self::status("none", false) })
+    }
+    fn probe(
+        &self,
+        request: moli_api::nuki_setup::NukiProbe,
+    ) -> BoxFuture<'_, Result<moli_api::nuki_setup::NukiFound, moli_api::nuki_setup::SetupError>>
+    {
+        self.reach(None);
+        Box::pin(async move {
+            if request.token != "good" {
+                return Err(moli_api::nuki_setup::SetupError::new("token_refused"));
+            }
+            Ok(moli_api::nuki_setup::NukiFound {
+                locks: vec![moli_api::nuki_setup::NukiLock {
+                    name: Some("Entrée".into()),
+                    model: "Smart Lock (3/4)",
+                    online: true,
+                    state: Some("locked"),
+                }],
+            })
+        })
+    }
+    fn install(
+        &self,
+        request: moli_api::nuki_setup::NukiInstall,
+        actor: String,
+    ) -> BoxFuture<'_, Result<moli_api::nuki_setup::NukiStatus, moli_api::nuki_setup::SetupError>>
+    {
+        self.reach(Some(actor));
+        Box::pin(async move { Ok(Self::status("dashboard", request.latch)) })
+    }
+    fn remove(
+        &self,
+        actor: String,
+    ) -> BoxFuture<'_, Result<moli_api::nuki_setup::NukiStatus, moli_api::nuki_setup::SetupError>>
+    {
+        self.reach(Some(actor));
+        Box::pin(async { Ok(Self::status("none", false)) })
+    }
+}
+
+const NUKI: &str = "/api/integrations/nuki";
+const NUKI_PROBE: &str = "/api/integrations/nuki/probe";
+
+/// Each write of the Nuki card, as the dashboard sends it.
+fn nuki_writes() -> [(&'static str, &'static str, Option<Json>); 3] {
+    [
+        ("POST", NUKI_PROBE, Some(json!({"token":"good"}))),
+        ("POST", NUKI, Some(json!({"token":"good","latch":true}))),
+        ("DELETE", NUKI, None),
+    ]
+}
+
+#[tokio::test]
+async fn only_the_owner_with_the_code_gives_moli_a_lock() {
+    let hub = lamp_hub().await;
+    let setup = Arc::new(CountedNukiSetup::default());
+    let options = moli_api::Options {
+        ui_pin: Some(moli_api::UiPin::new("482915")),
+        nuki_setup: Some(setup.clone()),
+        ..moli_api::Options::default()
+    };
+    for headers in ["", "x-moli-origin: mcp\r\n", "x-moli-origin: ui\r\n"] {
+        let addr = serve(&hub, &options).await;
+        for (method, route, body) in nuki_writes() {
+            let (status, body) = request_with(&addr, method, route, body.as_ref(), headers).await;
+            assert_eq!(status, 403, "{headers:?} reached {method} {route}: {body}");
+        }
+    }
+    // The code, but not an owner: said apart, another code would not help.
+    let owned = moli_api::Options {
+        access: Some(
+            serde_json::from_value(
+                json!({"team":"example","aud":"test-audience","owners":["owner@example.org"]}),
+            )
+            .unwrap(),
+        ),
+        ..options.clone()
+    };
+    let addr = serve(&hub, &owned).await;
+    let human = format!(
+        "{}x-moli-origin: ui\r\n",
+        pin_session(&addr, "482915").await
+    );
+    for (method, route, body) in nuki_writes() {
+        let (status, body) = request_with(&addr, method, route, body.as_ref(), &human).await;
+        assert_eq!(status, 403, "{method} {route}: {body}");
+        assert!(body.contains("owner_required"), "{method} {route}: {body}");
+    }
+    assert_eq!(setup.reached(), 0);
+
+    let addr = serve(&hub, &options).await;
+    // The card, before any code: nothing but whether there is something to do.
+    let (status, body) = request_with(&addr, "GET", NUKI, None, "x-moli-origin: ui\r\n").await;
+    assert_eq!(status, 200, "{body}");
+    assert_eq!(
+        serde_json::from_str::<Json>(&body).unwrap(),
+        json!({"source":"none","latch":false,"running":false})
+    );
+    let human = format!(
+        "{}x-moli-origin: ui\r\n",
+        pin_session(&addr, "482915").await
+    );
+    let mut answers = Vec::new();
+    for (method, route, body) in nuki_writes() {
+        let (status, body) = request_with(&addr, method, route, body.as_ref(), &human).await;
+        assert_eq!(status, 200, "{method} {route}: {body}");
+        answers.push(serde_json::from_str::<Json>(&body).unwrap());
+    }
+    assert_eq!(
+        answers,
+        [
+            json!({"locks":[{"name":"Entrée","model":"Smart Lock (3/4)","online":true,"state":"locked"}]}),
+            json!({"source":"dashboard","latch":true,"running":true}),
+            json!({"source":"none","latch":false,"running":false}),
+        ]
+    );
+    assert_eq!(setup.reached(), 3);
+    assert_eq!(setup.actors.lock().unwrap().len(), 2);
+}
+
+#[tokio::test]
+async fn what_is_no_token_never_reaches_nuki() {
+    let hub = lamp_hub().await;
+    let setup = Arc::new(CountedNukiSetup::default());
+    let options = moli_api::Options {
+        ui_pin: Some(moli_api::UiPin::new("482915")),
+        nuki_setup: Some(setup.clone()),
+        ..moli_api::Options::default()
+    };
+    let addr = serve(&hub, &options).await;
+    let human = format!(
+        "{}x-moli-origin: ui\r\n",
+        pin_session(&addr, "482915").await
+    );
+    for (route, body) in [
+        (NUKI_PROBE, json!({"token":" "})),
+        (NUKI_PROBE, json!({"token":"two words"})),
+        (NUKI, json!({"token":"a\nb","latch":false})),
+        // The latch is said each time, never supposed.
+        (NUKI, json!({"token":"good"})),
+        (NUKI, json!({"token":"good","latch":false,"poll_seconds":1})),
+    ] {
+        let (status, answer) = request_with(&addr, "POST", route, Some(&body), &human).await;
+        assert_eq!(status, 422, "{body}: {answer}");
+        assert!(!answer.contains("good"), "{body}: {answer}");
+    }
+    assert_eq!(setup.reached(), 0);
+    // Six in ten seconds, then a pause: a token is not guessed here.
+    let wrong = json!({"token":"wrong"});
+    let (status, body) = request_with(&addr, "POST", NUKI_PROBE, Some(&wrong), &human).await;
+    assert_eq!(status, 422, "{body}");
+    assert!(body.contains("token_refused"), "{body}");
+    let (status, _) = request_with(&addr, "POST", NUKI_PROBE, Some(&wrong), &human).await;
+    assert_eq!(status, 429);
+    assert_eq!(setup.reached(), 1);
+
+    // Built without Nuki: the card has nothing to show.
+    let addr = serve(&hub, &moli_api::Options::default()).await;
+    let (status, body) = request(&addr, "GET", NUKI, None).await;
+    assert_eq!(status, 503, "{body}");
+}
+
 #[tokio::test]
 #[allow(clippy::too_many_lines)]
 async fn the_household_reads_the_calendars_ahead_and_a_guest_does_not() {

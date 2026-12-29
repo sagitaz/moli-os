@@ -4,12 +4,18 @@
    (<https://web.nuki.io>).
 2. Dans Nuki Web, menu API, créer un jeton pour Moli avec deux droits seulement : voir les serrures
    (`smartlock.readonly`) et les manœuvrer (`smartlock.action`). Sans le second, Moli ne fait que lire.
-   Ce jeton n'expire pas et ouvre la porte : une personne le range elle-même par un tube, jamais au
-   clavier ni dans un message, et le supprime de Nuki Web s'il a fui.
-   `printf %s "$V" | moli-os secrets set <instance> token`
+   Ce jeton n'expire pas et ouvre la porte : une personne le donne elle-même à Moli, jamais dans un
+   message, et le supprime de Nuki Web s'il a fui.
 3. Demander si la porte peut être **ouverte** à distance (la gâche tirée), pas seulement
    déverrouillée. Par défaut, non.
-4. Déclarer, puis `moli-os check-config` et redémarrer :
+4. **Le plus simple** : dans le tableau de bord, Système, carte « Serrure Nuki », une personne
+   propriétaire colle le jeton, vérifie les serrures trouvées et ajoute. Son code est demandé ; rien à
+   redémarrer. La même carte change le jeton ou la gâche, et retire la serrure. À faire depuis la
+   maison : sur une page en `http://`, le jeton passe en clair entre le navigateur et Moli.
+
+   **Ou à la main**, pour régler aussi le relevé : le jeton par un tube, jamais au clavier
+   (`printf %s "$V" | moli-os secrets set <instance> token`), la déclaration, puis
+   `moli-os check-config` et redémarrer. `moli.toml` l'emporte alors sur la carte.
 
    ```toml
    [[driver]]

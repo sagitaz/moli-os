@@ -49,6 +49,10 @@ fn budget(method: &Method, path: &str, from_dashboard: bool) -> Option<(&'static
     if path == "/api/integrations/devices" || path.starts_with("/api/integrations/devices/") {
         return Some(("device_setup", 6));
     }
+    // Each one asks Nuki, or stops and starts its driver.
+    if path == "/api/integrations/nuki" || path.starts_with("/api/integrations/nuki/") {
+        return Some(("nuki_setup", 6));
+    }
     if path == "/api/command" || path.starts_with("/api/labels/") {
         return Some(if from_dashboard {
             ("dashboard", 100)

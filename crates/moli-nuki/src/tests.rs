@@ -14,7 +14,7 @@ use tokio::io::{AsyncReadExt as _, AsyncWriteExt as _};
 use tokio::net::TcpListener;
 use tokio_util::sync::CancellationToken;
 
-use super::{Config, Nuki, Pace, Place, TOKEN};
+use super::{Config, Found, NoLook, Nuki, Pace, Place, TOKEN};
 
 const ACCOUNT: &str = include_str!("../../../integrations/nuki/fixtures/smartlock.json");
 const FRONT: &str = "17179869185";
@@ -70,6 +70,22 @@ struct Fake {
 }
 
 impl Fake {
+    fn new() -> Self {
+        Self {
+            account: serde_json::from_str(ACCOUNT).unwrap(),
+            orders: Vec::new(),
+            reads: 0,
+            obeys: true,
+            slow: 0,
+            pending: None,
+            read_status: None,
+            order_status: None,
+            mute_reads: false,
+            mute_orders: false,
+            tokens: Vec::new(),
+        }
+    }
+
     /// The status and the body, or `None` to say nothing.
     fn answer(&mut self, method: &str, path: &str, body: &[u8]) -> Option<(u16, String)> {
         if method == "GET" && path == "/smartlock" {
@@ -216,19 +232,7 @@ impl House {
         prepare: impl FnOnce(&mut Fake),
     ) -> Self {
         static NEXT: AtomicUsize = AtomicUsize::new(0);
-        let mut fake = Fake {
-            account: serde_json::from_str(ACCOUNT).unwrap(),
-            orders: Vec::new(),
-            reads: 0,
-            obeys: true,
-            slow: 0,
-            pending: None,
-            read_status: None,
-            order_status: None,
-            mute_reads: false,
-            mute_orders: false,
-            tokens: Vec::new(),
-        };
+        let mut fake = Fake::new();
         prepare(&mut fake);
         let fake = Arc::new(Mutex::new(fake));
         let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
@@ -666,4 +670,52 @@ async fn a_reading_left_out_empties_its_point_and_keeps_it() {
     for key in ["contact", "battery", "battery_low", "charging"] {
         assert_eq!(house.value(FRONT, key), Some(Value::Null), "{key}");
     }
+}
+
+#[tokio::test]
+async fn a_token_is_tried_by_one_reading_and_shows_the_locks_a_person_knows() {
+    let fake = Arc::new(Mutex::new(Fake::new()));
+    let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let port = listener.local_addr().unwrap().port();
+    tokio::spawn(serve(listener, fake.clone()));
+    let nuki = config("").unwrap().on_loopback(port);
+
+    let found = nuki.look("  jeton\n").await.unwrap();
+    assert_eq!(
+        found[0],
+        Found {
+            name: Some("Entrée".into()),
+            model: "Smart Lock (3/4)",
+            online: true,
+            state: Some("locked"),
+        }
+    );
+    assert_eq!((found.len(), found[1].online), (2, false));
+    {
+        let fake = fake.lock().unwrap();
+        assert_eq!(fake.tokens, ["Bearer jeton"]);
+        assert_eq!((fake.reads, fake.orders.len()), (1, 0), "nothing moved");
+    }
+
+    // What cannot be a token never leaves.
+    for bad in ["", " \n ", "je\nton"] {
+        assert_eq!(nuki.look(bad).await, Err(NoLook::NoToken), "{bad:?}");
+    }
+    assert_eq!(fake.lock().unwrap().tokens.len(), 1);
+
+    for (status, why) in [
+        (401, NoLook::Refused),
+        (403, NoLook::Refused),
+        (429, NoLook::TooMany),
+        (500, NoLook::Unreadable),
+    ] {
+        fake.lock().unwrap().read_status = Some(status);
+        assert_eq!(nuki.look("jeton").await, Err(why), "{status}");
+    }
+    // Nobody at the door.
+    let closed = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let port = closed.local_addr().unwrap().port();
+    drop(closed);
+    let nuki = config("").unwrap().on_loopback(port);
+    assert_eq!(nuki.look("jeton").await, Err(NoLook::Silent));
 }

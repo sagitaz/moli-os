@@ -17,6 +17,10 @@
   l'issue est dite inconnue.
 - Un tour de clé à la main se voit au relevé suivant (30 s par défaut). Les webhooks de Nuki demandent
   un accès « Advanced API » et une adresse publique : non utilisés.
+- **Réglage depuis le tableau de bord** (Système, « Serrure Nuki ») : un propriétaire colle le jeton,
+  voit les serrures qu'il montre, choisit la gâche et ajoute, sans toucher à `moli.toml` ni redémarrer.
+  Le droit de manœuvrer (`smartlock.action`) ne se vérifie pas sans bouger une serrure : s'il manque,
+  c'est le premier ordre qui le dit.
 - `fixtures/` : **construite** d'après la description publiée de l'API, pas capturée.
 - **Vérifié sur du vrai matériel : pas encore.** Lecture et ordres essayés sur un faux service seulement.
 - Reste : Opener, journal, codes du clavier, autorisations, piles du clavier et du capteur de porte.

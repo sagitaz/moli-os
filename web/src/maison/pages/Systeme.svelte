@@ -9,6 +9,7 @@
   import AlexaAccount from '../ui/AlexaAccount.svelte';
   import EngieAccount from '../ui/EngieAccount.svelte';
   import NavimowAccount from '../ui/NavimowAccount.svelte';
+  import NukiAccount from '../ui/NukiAccount.svelte';
   import DashboardCode from '../ui/DashboardCode.svelte';
   import WallCard from '../ui/WallCard.svelte';
   import PeopleCard from '../ui/PeopleCard.svelte';
@@ -228,6 +229,8 @@
   <EngieAccount />
 
   <NavimowAccount />
+
+  <NukiAccount />
 
   <TuyaCloudKeys />
 

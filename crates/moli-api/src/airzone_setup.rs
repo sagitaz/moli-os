@@ -176,7 +176,7 @@ impl IntoResponse for SetupError {
             "busy" | "limit_reached" => StatusCode::TOO_MANY_REQUESTS,
             "probe_failed" | "silent" => StatusCode::BAD_GATEWAY,
             "persistence_failed" => StatusCode::INTERNAL_SERVER_ERROR,
-            "unavailable" | "shutting_down" | "identity_unavailable" => {
+            "unavailable" | "shutting_down" | "identity_unavailable" | "no_vault" => {
                 StatusCode::SERVICE_UNAVAILABLE
             }
             _ => StatusCode::UNPROCESSABLE_ENTITY,

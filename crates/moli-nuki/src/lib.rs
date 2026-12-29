@@ -27,7 +27,8 @@ use tokio::time::Instant;
 use model::{Lock, Order};
 
 const API_HOST: &str = "api.nuki.io";
-const TOKEN: &str = "token";
+/// The secret this driver reads, in the vault.
+pub const TOKEN: &str = "token";
 const MAX_RESPONSE: usize = 1 << 20;
 const READ_TIMEOUT: Duration = Duration::from_secs(10);
 /// An order answered after the hub gave up would look failed and still run.
@@ -109,6 +110,74 @@ impl Nuki {
             },
         })
     }
+
+    /// The same driver before a fake service on this very machine: for the
+    /// tests of what starts it. It cannot reach anywhere else.
+    #[doc(hidden)]
+    #[must_use]
+    pub fn on_loopback(mut self, port: u16) -> Self {
+        self.place = Place {
+            host: "127.0.0.1".to_owned(),
+            port,
+            tls: false,
+        };
+        self
+    }
+
+    /// The locks `token` gives sight of: one reading, nothing moves.
+    ///
+    /// Whether the token may also turn them cannot be asked without turning
+    /// one: only the first order tells.
+    ///
+    /// # Errors
+    /// What went wrong, without a word of the request.
+    pub async fn look(&self, token: &str) -> Result<Vec<Found>, NoLook> {
+        let api = Api {
+            place: self.place.clone(),
+            bearer: bearer(token).ok_or(NoLook::NoToken)?,
+        };
+        let locks = api.locks().await.map_err(|failure| {
+            tracing::warn!(?failure, "Nuki: a token tried from the dashboard");
+            match failure {
+                Failure::Refused => NoLook::Refused,
+                Failure::TooMany => NoLook::TooMany,
+                Failure::Silent => NoLook::Silent,
+                Failure::Status(_) | Failure::Unreadable => NoLook::Unreadable,
+            }
+        })?;
+        Ok(locks
+            .into_iter()
+            .map(|lock| Found {
+                state: lock.lock_state(),
+                model: lock.model,
+                online: lock.online,
+                name: lock.name,
+            })
+            .collect())
+    }
+}
+
+/// A lock of an account, as a person recognizes it before adding it.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Found {
+    pub name: Option<String>,
+    pub model: &'static str,
+    /// The service reaches it now. If not, `state` is what it last said.
+    pub online: bool,
+    /// One of the words of `lock_state`, when it says one.
+    pub state: Option<&'static str>,
+}
+
+/// Why a token shows no lock.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum NoLook {
+    /// It cannot be a token at all.
+    NoToken,
+    /// Nuki does not take it, or it may not see the locks.
+    Refused,
+    TooMany,
+    Silent,
+    Unreadable,
 }
 
 impl Driver for Nuki {
