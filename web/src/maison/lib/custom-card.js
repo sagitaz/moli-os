@@ -2,7 +2,7 @@
 // gets. Pure, tested in custom-card.test.js; the server has already bounded
 // the cards and marked what the house no longer has (`missing`).
 
-import { impulsePoints } from './capabilities.js';
+import { impulsePoints, lockPoint } from './capabilities.js';
 
 /** The point `<device>/<key>` names, split at its last slash. */
 export function splitPoint(point) {
@@ -11,19 +11,21 @@ export function splitPoint(point) {
 }
 
 /** Which tile an item gets: `missing`, `camera`, a device's own tile
- *  (`light`, `cover`, `impulse-device`, `device`), or for a point:
- *  `impulse`, `switch`, `binary` (a contact, a detector), `measure`, `value`.
+ *  (`light`, `cover`, `lock`, `impulse-device`, `device`), or for a point:
+ *  `lock` (a bolt is turned by its own tile, never by a switch), `impulse`,
+ *  `switch`, `binary` (a contact, a detector), `measure`, `value`.
  *  `d` is the item's device, `kind` its `deviceKind`. */
 export function itemTile(item, d, kind) {
   if (item.missing || !d) return 'missing';
   if (item.camera) return 'camera';
   if (item.device) {
-    if (kind === 'light' || kind === 'cover') return kind;
+    if (['light', 'cover', 'lock'].includes(kind)) return kind;
     return impulsePoints(d).length ? 'impulse-device' : 'device';
   }
   const [, key] = splitPoint(item.point);
   const spec = d.points?.find((p) => p.key === key);
   if (!spec) return 'missing';
+  if (lockPoint(d) === spec) return 'lock';
   if (impulsePoints(d).some((p) => p.key === key)) return 'impulse';
   if (spec.kind?.type === 'binary') return spec.access?.write ? 'switch' : 'binary';
   if (spec.kind?.type === 'numeric') return 'measure';

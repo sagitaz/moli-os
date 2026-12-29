@@ -7,6 +7,7 @@
   import { decideCardDeletion } from '../lib/home.svelte.js';
   import CoverTile from './CoverTile.svelte';
   import ImpulseTile from './ImpulseTile.svelte';
+  import LockTile from './LockTile.svelte';
   import CameraTile from './CameraTile.svelte';
   import { canWrite } from '../lib/capabilities.js';
   import { impulseIcon } from '../lib/icons.js';
@@ -116,6 +117,8 @@
           <LightTile id={item.device} name={item.name ?? null} icon={item.icon ?? 'light'} />
         {:else if kind === 'cover'}
           <CoverTile id={item.device} name={item.name ?? null} />
+        {:else if kind === 'lock'}
+          <LockTile id={deviceOf(item)} name={item.name ?? null} />
         {:else if kind === 'impulse-device'}
           <ImpulseTile id={item.device} name={item.name ?? null} />
         {:else if kind === 'impulse'}

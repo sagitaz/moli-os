@@ -93,6 +93,11 @@ export function alarmPoint(device, writable = true) {
   return points.find((point) => point.key === 'system_arm_type' && panel(point)) ?? points.find(panel) ?? null;
 }
 
+/** A house lock's bolt: the binary point that says it (`true` = locked). A
+ *  car's doors carry the same meaning, and a car is no door of the house. */
+export const lockPoint = (device) => device?.points?.find((point) => point.semantic === 'lock'
+  && point.kind?.type === 'binary' && point.key !== 'doors_locked') ?? null;
+
 /** Settings that make the alarm weaker once turned off: a silenced siren, a
  *  cut GSM link. Turning one off deserves the same confirmation as arming —
  *  a silent panel watches without warning anyone. */

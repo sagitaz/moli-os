@@ -21,6 +21,9 @@
   voit les serrures qu'il montre, choisit la gâche et ajoute, sans toucher à `moli.toml` ni redémarrer.
   Le droit de manœuvrer (`smartlock.action`) ne se vérifie pas sans bouger une serrure : s'il manque,
   c'est le premier ordre qui le dit.
+- **Tuile** : sur l'Accueil dès l'ajout, sans pièce à choisir, et dans la carte de sa pièce une fois
+  la pièce donnée (Atelier). État, porte, pile, verrouiller, déverrouiller ; « Ouvrir la porte »
+  seulement avec la gâche permise, après une confirmation.
 - `fixtures/` : **construite** d'après la description publiée de l'API, pas capturée.
 - **Vérifié sur du vrai matériel : pas encore.** Lecture et ordres essayés sur un faux service seulement.
 - Reste : Opener, journal, codes du clavier, autorisations, piles du clavier et du capteur de porte.

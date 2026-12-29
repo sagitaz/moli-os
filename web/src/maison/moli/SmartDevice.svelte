@@ -7,6 +7,7 @@
   import { heatsOnly } from '../lib/radiator.js';
   import CameraTile from '../ui/CameraTile.svelte';
   import CoverTile from '../ui/CoverTile.svelte';
+  import LockTile from '../ui/LockTile.svelte';
   import SpeakerCard from '../ui/SpeakerCard.svelte';
   import SensorCard from '../ui/SensorCard.svelte';
   import WeatherCard from './WeatherCard.svelte';
@@ -36,6 +37,8 @@
   <div class="card tight"><LightTile {id} point="power" name={title} icon="tv" /></div>
 {:else if kind === 'cover'}
   <div class="card tight"><CoverTile {id} name={title} /></div>
+{:else if kind === 'lock'}
+  <LockTile {id} name={title} card />
 {:else if kind === 'light' || kind === 'group'}
   <div class="card tight"><LightTile {id} name={title} dimmer /></div>
 {:else if kind === 'plug'}

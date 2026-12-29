@@ -87,3 +87,10 @@ test('a device another card shows is not repeated', () => {
   assert.deepEqual(v.rooms[0].sensors, []);
   assert.equal(v.rooms[0].lights.length, 1);
 });
+
+test('a gate with a lock alone makes an outside room of its own', () => {
+  const lock = dev('nuki:1', 'locked');
+  const v = outdoorView({ rooms: [room('Extérieur', { locks: [lock] }), room('Piscine')], layoutRooms: layout });
+  assert.deepEqual(v.rooms.map((r) => r.name), ['Extérieur']);
+  assert.deepEqual(v.rooms[0].locks, [lock]);
+});

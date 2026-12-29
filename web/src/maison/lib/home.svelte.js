@@ -4,7 +4,7 @@
 import { orderError } from './errors.js';
 import { hub, connect, login, decide, refreshSession } from '../../lib/hub.svelte.js';
 import { t, locale } from '../../lib/i18n.svelte.js';
-import { canWrite, enumChoice, powerPoint, knownDeviceKind, positionPoint, coverOrder, isValve, isZigbeeClimate, impulsePoints, alarmPoint, isHeatSource } from './capabilities.js';
+import { canWrite, enumChoice, powerPoint, knownDeviceKind, positionPoint, coverOrder, isValve, isZigbeeClimate, impulsePoints, alarmPoint, isHeatSource, lockPoint } from './capabilities.js';
 import { coverPositionTarget } from './cover-controls.js';
 
 export { hub };
@@ -201,7 +201,8 @@ export const motion = (id) =>
 /** A sensor's battery (not a phone's: it charges). */
 export function lowBattery(id) {
   // A phone, or the person who carries it, is charged every day: not a cell to change.
-  if (device(id)?.points.some((p) => p.key === 'charging' || p.key === 'latitude')) return false;
+  // A lock on a rechargeable pack is not: once flat, it leaves somebody outside.
+  if (!lockPoint(device(id)) && device(id)?.points.some((p) => p.key === 'charging' || p.key === 'latitude')) return false;
   if (value(id, 'battery_low') === true || value(id, 'battery_state') === 'low') return true;
   const pct = value(id, 'battery_percentage') ?? value(id, 'battery');
   return typeof pct === 'number' && pct <= 15;
@@ -326,6 +327,9 @@ export const watches = (d) => (d?.points ?? []).some((p) => p.semantic === 'aler
  *  cameras' safety panel, their room). Hidden devices stay hidden. */
 export const alarmDevices = () => Object.values(hub.devices).filter((d) => !hidden(d.id) && deviceKind(d) === 'alarm');
 
+/** The locks of the house, wherever they are, even in no room yet. */
+export const lockDevices = () => Object.values(hub.devices).filter((d) => !hidden(d.id) && deviceKind(d) === 'lock');
+
 export function hidden(id) {
   return (home.config?.hidden ?? []).includes(id);
 }
@@ -398,6 +402,8 @@ export function deviceKind(d) {
   const known = knownDeviceKind(d);
   if (known) return known;
   if (alarmPoint(d)) return 'alarm';
+  // Never a plug (a Zigbee lock's `state`), nor a cover (its `control` opens a door).
+  if (lockPoint(d)) return 'lock';
   if (has(d, 'mow') && has(d, 'dock') && has(d, 'battery')) return 'mower';
   if (has(d, 'clean') && has(d, 'battery')) return 'vacuum';
   if (isHeatSource(d)) return 'source';
@@ -456,6 +462,7 @@ export function roomList() {
         climates: by('climate'),
         media: by('tv', 'speaker'),
         alarms: by('alarm'),
+        locks: by('lock'),
         helpers: by('helper'),
         sensors: [...by('sensor', 'plant', 'camera', 'printer'), ...by('plug').filter((d) => quiet(d.id))],
         lit: by('light').filter((d) => isOn(d.id)).length,

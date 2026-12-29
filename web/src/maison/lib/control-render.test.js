@@ -24,7 +24,7 @@ before(async () => {
   home = await vite.ssrLoadModule('/src/maison/lib/home.svelte.js');
   ({ energy } = await vite.ssrLoadModule('/src/maison/lib/energy-live.svelte.js'));
   ({ icons } = await vite.ssrLoadModule('/src/maison/lib/icons.js'));
-  for (const name of ['ClimateCard', 'CoverTile', 'ImpulseTile', 'SpeakerCard', 'LightTile', 'RoomCard', 'VacuumCard', 'ValveCard', 'RadiatorTile', 'ScheduleEditor', 'ValveChart', 'WeekSchedule', 'AlarmCard']) {
+  for (const name of ['ClimateCard', 'CoverTile', 'ImpulseTile', 'SpeakerCard', 'LightTile', 'RoomCard', 'VacuumCard', 'ValveCard', 'RadiatorTile', 'ScheduleEditor', 'ValveChart', 'WeekSchedule', 'AlarmCard', 'LockTile', 'CustomCard']) {
     components[name] = (await vite.ssrLoadModule(`/src/maison/ui/${name}.svelte`)).default;
   }
   components.NasCard = (await vite.ssrLoadModule('/src/maison/ui/infra/NasCard.svelte')).default;
@@ -1629,6 +1629,131 @@ test('an alarm panel reaches the house and its room, not the sensors', () => {
   const room = home.roomList()[0];
   assert.deepEqual(room.alarms.map((d) => d.id), [panel.id]);
   assert.equal(room.sensors.length, 0);
+});
+
+const LOCK_POINTS = [
+  point('locked', { type: 'binary' }, true, 'lock'),
+  point('lock_state', enumeration('locked', 'unlocking', 'unlocked', 'locking', 'unlatched', 'motor_blocked'), false),
+  point('control', enumeration('unlock_then_lock'), true, 'control'),
+  point('battery_low', { type: 'binary' }, false, 'battery_low'),
+  point('contact', { type: 'binary' }, false, 'contact'),
+  point('charging', { type: 'binary' }, false),
+];
+const LATCH_POINTS = LOCK_POINTS.map((p) => (p.key === 'control' ? point('control', enumeration('unlock_then_lock', 'open_door', 'open_door_then_lock'), true, 'control') : p));
+const orderButtons = (html) => buttons(html).filter((tag) => /data-order=/.test(tag)).map((tag) => /data-order="(\w+)"/.exec(tag)[1]);
+
+test('a lock says its state, its door and its orders; opening the door only when allowed', () => {
+  const locked = show('LockTile', LOCK_POINTS, { locked: true, lock_state: 'locked', contact: true, battery_low: false });
+  assert.match(locked, />Verrouillée</);
+  assert.match(locked, /Porte fermée/);
+  assert.doesNotMatch(locked, /Pile faible/);
+  assert.deepEqual(orderButtons(locked), ['lock', 'unlock']);
+  assert.ok(buttons(locked).every((tag) => !/\bdisabled\b/.test(tag)));
+  // Nothing is asked, nothing is said about an order.
+  assert.doesNotMatch(locked, /role="status"|role="alert"/);
+
+  const open = show('LockTile', LATCH_POINTS, { locked: false, lock_state: 'unlocked', contact: false });
+  assert.match(open, />Déverrouillée</);
+  assert.match(open, /Porte ouverte/);
+  assert.deepEqual(orderButtons(open), ['lock', 'unlock', 'open']);
+});
+
+test('a lock never told, moving or stuck is not shown locked', () => {
+  assert.match(show('LockTile', LOCK_POINTS, {}), />État inconnu</);
+  assert.match(show('LockTile', LOCK_POINTS, { locked: false, lock_state: 'locking' }), />Se verrouille…</);
+  const stuck = show('LockTile', LOCK_POINTS, { lock_state: 'motor_blocked' });
+  assert.match(stuck, />Moteur bloqué</);
+  assert.doesNotMatch(stuck, />Verrouillée</);
+});
+
+test('an unreachable lock says so, keeps its last word apart and takes no order', () => {
+  const html = show('LockTile', LATCH_POINTS, { locked: true, lock_state: 'locked', contact: true }, { online: false });
+  assert.match(html, />Hors ligne</);
+  assert.match(html, /Dernier état connu : Verrouillée/);
+  assert.doesNotMatch(html, />Verrouillée</);
+  // A door sensor's old reading is no news either.
+  assert.doesNotMatch(html, /Porte fermée/);
+  assert.ok(buttons(html).length === 3 && buttons(html).every((tag) => /\bdisabled\b/.test(tag)));
+  hub.connected = false;
+  const cut = show('LockTile', LOCK_POINTS, { locked: true });
+  assert.ok(buttons(cut).every((tag) => /\bdisabled\b/.test(tag)));
+});
+
+test('a lock with low cells says so, even on a rechargeable pack', () => {
+  const html = show('LockTile', LOCK_POINTS, { locked: true, battery_low: true, charging: false });
+  assert.match(html, /Pile faible/);
+  assert.equal(home.lowBattery('fixture:device'), true);
+  // A phone stays one that is charged every day.
+  hub.devices = { p: { id: 'p', points: [point('charging', { type: 'binary' }, false)], state: { battery: { value: 5 } } } };
+  assert.equal(home.lowBattery('p'), false);
+});
+
+test('a lock that only reports has no button', () => {
+  const html = show('LockTile', [point('locked', { type: 'binary' }, false, 'lock')], { locked: true });
+  assert.match(html, />Verrouillée</);
+  assert.match(html, /Lecture seule/);
+  assert.equal(buttons(html).length, 0);
+});
+
+test('a lock is on the Accueil even in no room, once hidden no more', () => {
+  const lock = {
+    id: 'nuki:1', native_name: 'Entrance', model: 'Smart Lock', label: {}, online: true, members: [],
+    points: LOCK_POINTS, state: { locked: { value: true } },
+  };
+  hub.devices = { [lock.id]: lock };
+  assert.equal(home.deviceKind(lock), 'lock');
+  assert.deepEqual(home.lockDevices().map((d) => d.id), ['nuki:1']);
+  const shown = render(components.Accueil, { props: {} }).body;
+  assert.match(shown, />Entrance</);
+  assert.match(shown, />Verrouillée</);
+  // A house that lists its Accueil cards sees its lock all the same.
+  home.home.config = { home: ['lights'] };
+  assert.match(render(components.Accueil, { props: {} }).body, />Entrance</);
+  home.home.config = { hidden: ['nuki:1'] };
+  assert.doesNotMatch(render(components.Accueil, { props: {} }).body, />Entrance</);
+});
+
+test('a lock is a tile of its room, never a plug to press nor a sensor', () => {
+  const bolt = [point('state', { type: 'binary' }, true, 'lock'), point('battery', number(0, 100, 1), false, 'battery')];
+  const html = showRoom([{ id: 'z2m:0x1', points: bolt, values: { state: true, battery: 80 } }]);
+  const room = home.roomList()[0];
+  assert.deepEqual(room.locks.map((d) => d.id), ['z2m:0x1']);
+  assert.equal(room.plugs.length + room.sensors.length + room.lights.length, 0);
+  assert.match(html, />Verrouillée</);
+  assert.match(html, /Pile 80 %/);
+  assert.doesNotMatch(html, /class="pad\b/);
+  // A car's doors make no house lock.
+  assert.equal(home.deviceKind({ id: 'tesla:1', points: [point('doors_locked', { type: 'binary' }, false, 'lock')], state: {} }), 'sensor');
+});
+
+test('« Serrures » filters the rooms, and the shutters page leaves the locks out', () => {
+  const locked = { id: 'nuki:1', native_name: 'Entrance', model: null, label: { room: 'Hall' }, online: true, members: [], points: LOCK_POINTS, state: { locked: { value: true } } };
+  const lamp = { id: 'hue:1', native_name: 'Lamp', model: null, label: { room: 'Hall' }, online: true, members: [], points: [point('on', { type: 'binary' }, true, 'on_off')], state: { on: { value: false } } };
+  const cover = { id: 'c:1', native_name: 'Shutter', model: null, label: { room: 'Hall' }, online: true, members: [], points: [point('control', enumeration('open', 'close', 'stop'), true, 'control')], state: {} };
+  hub.devices = { [locked.id]: locked, [lamp.id]: lamp, [cover.id]: cover };
+  let saved = '{"v":2,"ids":["serrures"]}';
+  globalThis.localStorage = { getItem: () => saved, setItem() {} };
+  try {
+    const only = render(components.Pieces, { props: { route: 'pieces' } }).body;
+    assert.match(only, />Serrures</);
+    assert.match(only, />Entrance</);
+    assert.doesNotMatch(only, />Lamp</);
+    saved = '{"v":2,"ids":["lumieres"]}';
+    const lights = render(components.Pieces, { props: { route: 'pieces' } }).body;
+    assert.match(lights, />Lamp</);
+    assert.doesNotMatch(lights, />Entrance</);
+    saved = '[]';
+    assert.doesNotMatch(render(components.Pieces, { props: { route: 'pieces/volets' } }).body, />Entrance</);
+  } finally { delete globalThis.localStorage; }
+});
+
+test('in a card of the house, a bolt has its lock tile, not an on/off switch', () => {
+  hub.devices = { 'nuki:1': { id: 'nuki:1', native_name: 'Entrance', model: null, label: {}, online: true, members: [], points: LOCK_POINTS, state: { locked: { value: true } } } };
+  for (const item of [{ device: 'nuki:1' }, { point: 'nuki:1/locked' }]) {
+    const html = render(components.CustomCard, { props: { card: { id: 'x', rows: [[item]] } } }).body;
+    assert.deepEqual(orderButtons(html), ['lock', 'unlock']);
+    assert.doesNotMatch(html, /aria-pressed/);
+  }
 });
 
 test('the villa demo shows its alarm panel in the cameras safety panel', () => {

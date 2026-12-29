@@ -1,7 +1,7 @@
 <script>
   import { onMount } from 'svelte';
   import AppVersion from '../ui/AppVersion.svelte';
-  import { home, hub, value, device, hidden, shownOn, clock, num, relative, lastSeen, roomList, lampsOf, nameOf, doorOpen, dangers, lowBattery, deviceKind, alarmDevices, act, pending, roomOf, protectedRoom } from '../lib/home.svelte.js';
+  import { home, hub, value, device, hidden, shownOn, clock, num, relative, lastSeen, roomList, lampsOf, nameOf, doorOpen, dangers, lowBattery, deviceKind, alarmDevices, lockDevices, act, pending, roomOf, protectedRoom } from '../lib/home.svelte.js';
   import { isPrinter, phase } from '../lib/printers.js';
   import { heatsOnly } from '../lib/radiator.js';
   import { t, locale } from '../../lib/i18n.svelte.js';
@@ -24,6 +24,7 @@
   import { pageShown as pageOn } from '../lib/bricks.js';
   import FirstSteps from '../ui/FirstSteps.svelte';
   import AlarmCard from '../ui/AlarmCard.svelte';
+  import LockTile from '../ui/LockTile.svelte';
   import { listedApps, appName as tvAppName, nowPlaying, remotePlace } from '../lib/tv.js';
   import { customCard } from '../lib/home-cards.js';
   import { accueilCard, cardShown } from '../lib/accueil-cards.js';
@@ -33,6 +34,7 @@
   const cfg = $derived(home.config ?? {});
   const out = $derived(cfg.outdoor ?? {});
   const alarms = $derived(alarmDevices());
+  const locks = $derived(lockDevices());
   // A robot goes through every room: it belongs to none.
   const robots = $derived(Object.values(hub.devices).filter((d) => deviceKind(d) === 'vacuum' && !hidden(d.id)));
   // The house's own cards (home.json `cards`).
@@ -384,6 +386,14 @@
     <AlarmCard id={a.id} />
   {/each}
 
+  {#if locks.length}
+    <section class="locks" aria-label={t('commun.serrure.titre')}>
+      {#each locks as l (l.id)}
+        <LockTile id={l.id} card />
+      {/each}
+    </section>
+  {/if}
+
   <div class="grid" class:wide={split} class:three={wide && !split} class:editing>
     {#each columns as col, c (c)}
       <div class="col" class:main={split && c === 0} class:aside={split && c === 1}>
@@ -562,6 +572,13 @@
   .accueil {
     display: grid;
     gap: 22px;
+  }
+
+  .locks {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr));
+    gap: 16px;
+    align-items: start;
   }
 
   .modes {

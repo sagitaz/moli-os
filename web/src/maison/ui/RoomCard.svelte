@@ -15,6 +15,7 @@
   import AmbiancePicker from './AmbiancePicker.svelte';
   import { watts } from '../lib/energy-live.svelte.js';
   import AlarmCard from './AlarmCard.svelte';
+  import LockTile from './LockTile.svelte';
   import { phase, PHASES } from '../lib/printers.js';
   import { canWrite, pointOf, climateKeys, impulsePoints } from '../lib/capabilities.js';
   import { heatsOnly } from '../lib/radiator.js';
@@ -454,6 +455,10 @@
 
   {#each room.alarms as d (d.id)}
     <AlarmCard id={d.id} compact />
+  {/each}
+
+  {#each room.locks ?? [] as d (d.id)}
+    <LockTile id={d.id} />
   {/each}
 
   {#each strips as d (d.id)}
